@@ -10,3 +10,6 @@ https://r-charts.com/es/distribucion/dumbbell-plot-ggplot2/
 
 range plots @ datawrapper
 https://www.datawrapper.de/docs/examples-of-datawrapper-dot-charts#range-plots
+
+1. [dumbbell plot](https://aaizemberg.github.io/ecd2026a/dumbbell.html)
+2. [slopegraph](https://aaizemberg.github.io/ecd2026a/slopegraph.html)
