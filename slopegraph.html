@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toppings de pizza en UK: hombres vs mujeres</title>
+<style>
+:root{--bg:#ffffff;--fg:#1f2328;--muted:#6b7280;--male:#2b6cb0;--female:#d6457a;--tie:#9ca3af;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14161a;--fg:#e6e8eb;--muted:#9aa1ab;--male:#6aa9ee;--female:#f07aa6;--tie:#6b7280;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161a;--fg:#e6e8eb;--muted:#9aa1ab;--male:#6aa9ee;--female:#f07aa6;--tie:#6b7280;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:1.4rem;margin:0 0 6px}
+p.sub{margin:0 0 12px;color:var(--muted);font-size:.95rem;line-height:1.4}
+.m{color:var(--male);font-weight:600}.f{color:var(--female);font-weight:600}
+svg{width:100%;height:auto;display:block}
+.topping{cursor:default;transition:opacity .15s}
+.topping.dim{opacity:.15}
+.lbl{font-size:12.5px;fill:var(--fg)}
+.hdr{font-size:15px;font-weight:700}
+.conn{stroke:var(--muted);stroke-width:.6;opacity:.6}
+.note{color:var(--muted);font-size:.8rem;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Toppings de pizza favoritos en UK</h1>
+  <p class="sub">Comparación entre <span class="m">hombres</span> y <span class="f">mujeres</span>. La línea es azul si el topping gusta más a los hombres, rosa si gusta más a las mujeres, gris si empatan. Pasá el mouse sobre una línea para resaltarla.</p>
+  <div id="chart"></div>
+  <p class="note">Los valores son el porcentaje de personas que eligen cada topping.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+const data = [
+  {name:"Mushrooms",m:63,f:68},{name:"Onion",m:62,f:63},{name:"Ham",m:66,f:56},
+  {name:"Peppers",m:63,f:57},{name:"Chicken",m:60,f:52},{name:"Pepperoni",m:66,f:46},
+  {name:"Tomato",m:49,f:54},{name:"Bacon",m:56,f:43},{name:"Pineapple",m:40,f:44},
+  {name:"Sweetcorn",m:38,f:46},{name:"Beef",m:47,f:26},{name:"Olives",m:33,f:32},
+  {name:"Chillies",m:42,f:22},{name:"Jalapenos",m:39,f:21},{name:"Spinach",m:20,f:32},
+  {name:"Pork",m:34,f:17},{name:"Tuna",m:23,f:21},{name:"Anchovies",m:21,f:15},
+  {name:"Something else",m:12,f:10}
+];
+
+const W = 720, H = 660, yTop = 70, yBottom = H - 30;
+const xM = 250, xF = 470, gap = 14;
+const y = d3.scaleLinear().domain([0, 70]).range([yBottom, yTop]);
+
+// Separa las etiquetas para que no se superpongan
+function spread(items, key, minGap, lo, hi) {
+  const arr = items.slice().sort((a, b) => a[key] - b[key]);
+  arr.forEach(d => d[key + "L"] = d[key]);
+  for (let k = 0; k < 300; k++) {
+    let moved = false;
+    for (let i = 1; i < arr.length; i++) {
+      const diff = arr[i][key + "L"] - arr[i - 1][key + "L"];
+      if (diff < minGap) {
+        const s = (minGap - diff) / 2;
+        arr[i - 1][key + "L"] -= s; arr[i][key + "L"] += s; moved = true;
+      }
+    }
+    arr.forEach(d => d[key + "L"] = Math.max(lo, Math.min(hi, d[key + "L"])));
+    if (!moved) break;
+  }
+}
+data.forEach(d => { d.ym = y(d.m); d.yf = y(d.f); });
+spread(data, "ym", gap, yTop - 10, yBottom + 10);
+spread(data, "yf", gap, yTop - 10, yBottom + 10);
+
+const color = d => d.m > d.f ? "var(--male)" : d.f > d.m ? "var(--female)" : "var(--tie)";
+
+const svg = d3.select("#chart").append("svg")
+  .attr("viewBox", `0 0 ${W} ${H}`)
+  .attr("role", "img")
+  .attr("aria-label", "Slopegraph de toppings de pizza preferidos por hombres y mujeres en UK");
+
+svg.append("text").attr("class", "hdr").attr("x", xM).attr("y", 36)
+  .attr("text-anchor", "middle").style("fill", "var(--male)").text("Hombres");
+svg.append("text").attr("class", "hdr").attr("x", xF).attr("y", 36)
+  .attr("text-anchor", "middle").style("fill", "var(--female)").text("Mujeres");
+
+[xM, xF].forEach(x => svg.append("line")
+  .attr("x1", x).attr("x2", x).attr("y1", 48).attr("y2", yBottom + 10)
+  .attr("stroke", "var(--muted)").attr("stroke-width", .5).attr("opacity", .4));
+
+const g = svg.selectAll("g.topping").data(data).join("g").attr("class", "topping");
+
+g.append("line")
+  .attr("x1", xM).attr("y1", d => d.ym).attr("x2", xF).attr("y2", d => d.yf)
+  .attr("stroke", color).attr("stroke-width", 2).attr("stroke-linecap", "round");
+g.append("circle").attr("cx", xM).attr("cy", d => d.ym).attr("r", 3.5).attr("fill", color);
+g.append("circle").attr("cx", xF).attr("cy", d => d.yf).attr("r", 3.5).attr("fill", color);
+
+// Conectores y etiquetas
+g.append("line").attr("class", "conn")
+  .attr("x1", xM - 6).attr("y1", d => d.ym).attr("x2", xM - 18).attr("y2", d => d.ymL);
+g.append("line").attr("class", "conn")
+  .attr("x1", xF + 6).attr("y1", d => d.yf).attr("x2", xF + 18).attr("y2", d => d.yfL);
+g.append("text").attr("class", "lbl")
+  .attr("x", xM - 22).attr("y", d => d.ymL).attr("dy", "0.35em").attr("text-anchor", "end")
+  .text(d => `${d.name}  ${d.m}`);
+g.append("text").attr("class", "lbl")
+  .attr("x", xF + 22).attr("y", d => d.yfL).attr("dy", "0.35em").attr("text-anchor", "start")
+  .text(d => `${d.f}  ${d.name}`);
+
+g.on("mouseenter", function () {
+  g.classed("dim", true); d3.select(this).classed("dim", false);
+}).on("mouseleave", () => g.classed("dim", false));
+</script>
+</body>
+</html>
