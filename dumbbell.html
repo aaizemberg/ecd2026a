@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toppings de pizza en UK: hombres vs mujeres (dumbbell)</title>
+<style>
+:root{--bg:#ffffff;--fg:#1f2328;--muted:#6b7280;--grid:#e5e7eb;--male:#2b6cb0;--female:#d6457a;--tie:#9ca3af;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14161a;--fg:#e6e8eb;--muted:#9aa1ab;--grid:#2a2e35;--male:#6aa9ee;--female:#f07aa6;--tie:#6b7280;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161a;--fg:#e6e8eb;--muted:#9aa1ab;--grid:#2a2e35;--male:#6aa9ee;--female:#f07aa6;--tie:#6b7280;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:1.4rem;margin:0 0 6px}
+p.sub{margin:0 0 12px;color:var(--muted);font-size:.95rem;line-height:1.4}
+.m{color:var(--male);font-weight:600}.f{color:var(--female);font-weight:600}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+button{font:inherit;font-size:.85rem;padding:5px 12px;border-radius:999px;border:1px solid var(--grid);background:transparent;color:var(--fg);cursor:pointer}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+svg{width:100%;height:auto;display:block}
+.row{transition:transform .5s ease,opacity .15s}
+.row.dim{opacity:.2}
+.lbl{font-size:12.5px;fill:var(--fg)}
+.val{font-size:11.5px;fill:var(--muted)}
+.tick{font-size:11px;fill:var(--muted)}
+.legend{font-size:12.5px;fill:var(--fg)}
+.note{color:var(--muted);font-size:.8rem;margin-top:8px}
+#chart{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12.5px;line-height:1.4;padding:6px 10px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .12s;transform:translate(-50%,-125%);z-index:2}
+.tip.on{opacity:1}
+</style>
+</head>
+<body>
+<main>
+  <h1>Toppings de pizza favoritos en UK</h1>
+  <p class="sub">Hombres vs mujeres. La barra que une los puntos toma el color de quien tiene el valor más alto: <span class="m">azul</span> si gana el grupo de hombres, <span class="f">rosa</span> si gana el de mujeres.</p>
+  <div class="controls" role="group" aria-label="Orden">
+    <button id="bPop" aria-pressed="true">Por máximo</button>
+    <button id="bGap" aria-pressed="false">Por diferencia</button>
+  </div>
+  <div id="chart"></div>
+  <p class="note">Los valores son los porcentajes de personas que eligen cada topping. “Por máximo” se ordena por el valor más alto de cada topping (hombres o mujeres). “Por diferencia” se ordena por la diferencia absoluta entre hombres y mujeres, de mayor a menor.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+const data = [
+  {name:"Mushrooms",m:63,f:68},{name:"Onion",m:62,f:63},{name:"Ham",m:66,f:56},
+  {name:"Peppers",m:63,f:57},{name:"Chicken",m:60,f:52},{name:"Pepperoni",m:66,f:46},
+  {name:"Tomato",m:49,f:54},{name:"Bacon",m:56,f:43},{name:"Pineapple",m:40,f:44},
+  {name:"Sweetcorn",m:38,f:46},{name:"Beef",m:47,f:26},{name:"Olives",m:33,f:32},
+  {name:"Chillies",m:42,f:22},{name:"Jalapenos",m:39,f:21},{name:"Spinach",m:20,f:32},
+  {name:"Pork",m:34,f:17},{name:"Tuna",m:23,f:21},{name:"Anchovies",m:21,f:15},
+  {name:"Something else",m:12,f:10}
+];
+const orders = {
+  pop: data.slice().sort((a, b) =>
+    (Math.max(b.m, b.f) - Math.max(a.m, a.f)) || (Math.min(b.m, b.f) - Math.min(a.m, a.f))
+  ).map(d => d.name),
+  gap: data.slice().sort((a, b) =>
+    (Math.abs(b.m - b.f) - Math.abs(a.m - a.f)) || (Math.max(b.m, b.f) - Math.max(a.m, a.f))
+  ).map(d => d.name)
+};
+
+const W = 720, rowH = 28, mg = {t: 56, r: 40, b: 30, l: 60};
+const H = mg.t + mg.b + rowH * data.length;
+const x = d3.scaleLinear().domain([0, 70]).range([mg.l, W - mg.r]);
+const y = d3.scaleBand().domain(orders.pop).range([mg.t, H - mg.b]).padding(0);
+
+const lineColor = d => d.m > d.f ? "var(--male)" : d.f > d.m ? "var(--female)" : "var(--tie)";
+
+const svg = d3.select("#chart").append("svg")
+  .attr("viewBox", `0 0 ${W} ${H}`)
+  .attr("role", "img")
+  .attr("aria-label", "Dumbbell chart de toppings de pizza preferidos por hombres y mujeres en UK");
+
+// Cuadrícula y eje
+const ticks = d3.range(0, 71, 10);
+svg.append("g").selectAll("line").data(ticks).join("line")
+  .attr("x1", d => x(d)).attr("x2", d => x(d))
+  .attr("y1", mg.t - 6).attr("y2", H - mg.b + 4)
+  .attr("stroke", "var(--grid)");
+svg.append("g").selectAll("text").data(ticks).join("text")
+  .attr("class", "tick").attr("x", d => x(d)).attr("y", H - mg.b + 18)
+  .attr("text-anchor", "middle").text(d => d);
+
+// Leyenda
+const lg = svg.append("g").attr("transform", "translate(" + mg.l + ",24)");
+lg.append("circle").attr("cx", 0).attr("cy", 0).attr("r", 5).attr("fill", "var(--male)");
+lg.append("text").attr("class", "legend").attr("x", 11).attr("dy", "0.35em").text("Hombres");
+lg.append("circle").attr("cx", 90).attr("cy", 0).attr("r", 5).attr("fill", "var(--female)");
+lg.append("text").attr("class", "legend").attr("x", 101).attr("dy", "0.35em").text("Mujeres");
+
+// Filas
+const rows = svg.append("g").selectAll("g.row").data(data, d => d.name).join("g")
+  .attr("class", "row")
+  .style("transform", d => `translateY(${y(d.name)}px)`);
+
+const cy = rowH / 2;
+rows.append("rect").attr("x", 0).attr("y", 0).attr("width", W).attr("height", rowH).attr("fill", "transparent");
+
+rows.append("text").attr("class", "lbl")
+  .attr("x", d => x(Math.min(d.m, d.f)) - 34).attr("y", cy).attr("dy", "0.35em").attr("text-anchor", "end")
+  .text(d => d.name);
+
+rows.append("line")
+  .attr("x1", d => x(Math.min(d.m, d.f))).attr("x2", d => x(Math.max(d.m, d.f)))
+  .attr("y1", cy).attr("y2", cy)
+  .attr("stroke", lineColor).attr("stroke-width", 4).attr("stroke-linecap", "round");
+
+rows.append("circle").attr("cx", d => x(d.m)).attr("cy", cy).attr("r", 6)
+  .attr("fill", "var(--male)").attr("stroke", "var(--bg)").attr("stroke-width", 1.5);
+rows.append("circle").attr("cx", d => x(d.f)).attr("cy", cy).attr("r", 6)
+  .attr("fill", "var(--female)").attr("stroke", "var(--bg)").attr("stroke-width", 1.5);
+
+// Valores: el mayor a la derecha del punto, el menor a la izquierda
+rows.append("text").attr("class", "val").attr("dy", "0.35em").attr("y", cy)
+  .attr("x", d => d.m >= d.f ? x(d.m) + 11 : x(d.m) - 11)
+  .attr("text-anchor", d => d.m >= d.f ? "start" : "end").text(d => d.m);
+rows.append("text").attr("class", "val").attr("dy", "0.35em").attr("y", cy)
+  .attr("x", d => d.f > d.m ? x(d.f) + 11 : x(d.f) - 11)
+  .attr("text-anchor", d => d.f > d.m ? "start" : "end").text(d => d.f);
+
+// Tooltip con la diferencia al pasar sobre la barra
+const tip = d3.select("#chart").append("div").attr("class", "tip").attr("role", "tooltip");
+function showTip(event, d) {
+  const diff = Math.abs(d.m - d.f);
+  const who = d.m > d.f ? "hombres" : d.f > d.m ? "mujeres" : null;
+  tip.html(`<strong>${d.name}</strong><br>Diferencia: ${diff} pts` + (who ? ` a favor de ${who}` : "") +
+    `<br>Hombres ${d.m} · Mujeres ${d.f}`);
+  const host = document.getElementById("chart");
+  const p = d3.pointer(event, host);
+  const half = tip.node().offsetWidth / 2;
+  const px = Math.max(half, Math.min(p[0], host.clientWidth - half));
+  tip.style("left", px + "px").style("top", p[1] + "px").classed("on", true);
+}
+const hideTip = () => tip.classed("on", false);
+
+rows.append("line").attr("class", "hit")
+  .attr("x1", d => x(Math.min(d.m, d.f))).attr("x2", d => x(Math.max(d.m, d.f)))
+  .attr("y1", cy).attr("y2", cy)
+  .attr("stroke", "transparent").attr("stroke-width", 18).attr("stroke-linecap", "round")
+  .style("cursor", "pointer")
+  .on("mouseenter", showTip).on("mousemove", showTip).on("mouseleave", hideTip);
+
+rows.on("mouseenter", function () {
+  rows.classed("dim", true); d3.select(this).classed("dim", false);
+}).on("mouseleave", () => rows.classed("dim", false));
+
+function setOrder(key) {
+  y.domain(orders[key]);
+  rows.style("transform", d => `translateY(${y(d.name)}px)`);
+  d3.select("#bPop").attr("aria-pressed", key === "pop");
+  d3.select("#bGap").attr("aria-pressed", key === "gap");
+}
+d3.select("#bPop").on("click", () => setOrder("pop"));
+d3.select("#bGap").on("click", () => setOrder("gap"));
+</script>
+</body>
+</html>
