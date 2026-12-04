@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pizza Toppings Preferences</title>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 30px;
+    color: #333;
+    background: #fff;
+  }
+
+  h2 {
+    margin-bottom: 5px;
+  }
+
+  .subtitle {
+    color: #777;
+    font-size: 14px;
+    margin-bottom: 25px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 22px;
+    margin-bottom: 20px;
+    font-size: 13px;
+  }
+
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+  }
+
+  svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .axis text {
+    fill: #777;
+    font-size: 11px;
+  }
+
+  .axis path {
+    display: none;
+  }
+
+  .axis line {
+    stroke: #ddd;
+  }
+
+  .topping {
+    font-size: 12px;
+    fill: #444;
+  }
+
+  .value {
+    font-size: 10px;
+    fill: #555;
+  }
+
+  .grid line {
+    stroke: #eee;
+  }
+
+  .bar {
+    cursor: pointer;
+  }
+
+  #tooltip {
+    position: absolute;
+    background: #222;
+    color: white;
+    padding: 8px 11px;
+    border-radius: 4px;
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+  }
+</style>
+</head>
+
+<body>
+
+<h2>Pizza Toppings Preferences</h2>
+<div class="subtitle">
+  Preference by topping and gender
+</div>
+
+<div class="legend">
+  <span><i class="swatch" style="background:#555555"></i>Total</span>
+  <span><i class="swatch" style="background:#0072B2"></i>Male</span>
+  <span><i class="swatch" style="background:#D55E00"></i>Female</span>
+</div>
+
+<div id="chart"></div>
+<div id="tooltip"></div>
+
+<script>
+
+const data = [
+  {topping:"Mushrooms", total:65, male:63, female:68},
+  {topping:"Onion", total:62, male:62, female:63},
+  {topping:"Ham", total:61, male:66, female:56},
+  {topping:"Peppers", total:60, male:63, female:57},
+  {topping:"Chicken", total:56, male:60, female:52},
+  {topping:"Pepperoni", total:56, male:66, female:46},
+  {topping:"Tomato", total:51, male:49, female:54},
+  {topping:"Bacon", total:49, male:56, female:43},
+  {topping:"Pineapple", total:42, male:40, female:44},
+  {topping:"Sweetcorn", total:42, male:38, female:46},
+  {topping:"Beef", total:36, male:47, female:26},
+  {topping:"Olives", total:33, male:33, female:32},
+  {topping:"Chillies", total:31, male:42, female:22},
+  {topping:"Jalapenos", total:30, male:39, female:21},
+  {topping:"Spinach", total:26, male:20, female:32},
+  {topping:"Pork", total:25, male:34, female:17},
+  {topping:"Tuna", total:22, male:23, female:21},
+  {topping:"Anchovies", total:18, male:21, female:15},
+  {topping:"Something else", total:11, male:12, female:10}
+];
+
+const series = [
+  {key:"total", name:"Total", color:"#555555"},
+  {key:"male", name:"Male", color:"#0072B2"},
+  {key:"female", name:"Female", color:"#D55E00"}
+];
+
+const margin = {top:10, right:45, bottom:35, left:125};
+const width = 950;
+const rowHeight = 32;
+const barHeight = 7;
+const gap = 2;
+
+const height = data.length * rowHeight
+  + margin.top + margin.bottom;
+
+const innerWidth = width - margin.left - margin.right;
+
+const svg = d3.select("#chart")
+  .append("svg")
+  .attr("viewBox", `0 0 ${width} ${height}`);
+
+const x = d3.scaleLinear()
+  .domain([0, 100])
+  .range([0, innerWidth]);
+
+const y = d3.scaleBand()
+  .domain(data.map(d => d.topping))
+  .range([margin.top, margin.top + data.length * rowHeight])
+  .padding(0.15);
+
+const chart = svg.append("g")
+  .attr("transform", `translate(${margin.left},0)`);
+
+// Grid
+chart.append("g")
+  .attr("class", "grid")
+  .call(
+    d3.axisBottom(x)
+      .tickValues(d3.range(0,101,10))
+      .tickSize(data.length * rowHeight)
+      .tickFormat("")
+  )
+  .attr("transform", `translate(0,${margin.top})`)
+  .call(g => g.select(".domain").remove());
+
+// Topping labels
+svg.append("g")
+  .selectAll("text")
+  .data(data)
+  .join("text")
+  .attr("class", "topping")
+  .attr("x", margin.left - 12)
+  .attr("y", d => y(d.topping) + y.bandwidth()/2)
+  .attr("text-anchor", "end")
+  .attr("dominant-baseline", "middle")
+  .text(d => d.topping);
+
+// Bars
+const tooltip = d3.select("#tooltip");
+
+data.forEach(d => {
+
+  const group = chart.append("g")
+    .attr("transform", `translate(0,${y(d.topping)})`);
+
+  series.forEach((s,i) => {
+
+    const value = d[s.key];
+    const barY = y.bandwidth()/2
+      + (i - 1) * (barHeight + gap)
+      - barHeight/2;
+
+    group.append("rect")
+      .attr("class", "bar")
+      .attr("x", 0)
+      .attr("y", barY)
+      .attr("width", x(value))
+      .attr("height", barHeight)
+      .attr("rx", 2)
+      .attr("fill", s.color)
+      .on("mouseover", function(event) {
+        tooltip
+          .style("opacity", 1)
+          .html(`<b>${d.topping}</b><br>${s.name}: ${value}`);
+      })
+      .on("mousemove", function(event) {
+        tooltip
+          .style("left", (event.pageX + 12) + "px")
+          .style("top", (event.pageY - 25) + "px");
+      })
+      .on("mouseout", function() {
+        tooltip.style("opacity", 0);
+      });
+
+    group.append("text")
+      .attr("class", "value")
+      .attr("x", x(value) + 4)
+      .attr("y", barY + barHeight/2)
+      .attr("dominant-baseline", "middle")
+      .text(value);
+
+  });
+});
+
+// X axis
+chart.append("g")
+  .attr("class", "axis")
+  .attr("transform",
+    `translate(0,${margin.top + data.length * rowHeight})`)
+  .call(d3.axisBottom(x).ticks(10).tickSize(0));
+
+</script>
+</body>
+</html>
